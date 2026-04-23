@@ -30,7 +30,16 @@ static const struct device *hid_dev;
 
 static K_SEM_DEFINE(hid_sem, 1, 1);
 
-static void in_ready_cb(const struct device *dev) { k_sem_give(&hid_sem); }
+static void ensure_usb_configured(void) {
+    if (zmk_usb_get_status() == USB_DC_UNKNOWN) {
+        zmk_usb_update_status(USB_DC_CONFIGURED);
+    }
+}
+
+static void in_ready_cb(const struct device *dev) {
+    ensure_usb_configured();
+    k_sem_give(&hid_sem);
+}
 
 #define HID_GET_REPORT_TYPE_MASK 0xff00
 #define HID_GET_REPORT_ID_MASK 0x00ff
@@ -62,6 +71,7 @@ static uint8_t *get_keyboard_report(size_t *len) {
 
 static int get_report_cb(const struct device *dev, struct usb_setup_packet *setup, int32_t *len,
                          uint8_t **data) {
+    ensure_usb_configured();
     switch (setup->wValue & HID_GET_REPORT_TYPE_MASK) {
     case HID_REPORT_TYPE_FEATURE:
         switch (setup->wValue & HID_GET_REPORT_ID_MASK) {
@@ -121,6 +131,7 @@ static int get_report_cb(const struct device *dev, struct usb_setup_packet *setu
 
 static int set_report_cb(const struct device *dev, struct usb_setup_packet *setup, int32_t *len,
                          uint8_t **data) {
+    ensure_usb_configured();
     switch (setup->wValue & HID_GET_REPORT_TYPE_MASK) {
     case HID_REPORT_TYPE_FEATURE:
         switch (setup->wValue & HID_GET_REPORT_ID_MASK) {
@@ -185,6 +196,7 @@ static const struct hid_ops ops = {
 };
 
 static int zmk_usb_hid_send_report(const uint8_t *report, size_t len) {
+    ensure_usb_configured();
     switch (zmk_usb_get_status()) {
     case USB_DC_SUSPEND:
         return usb_wakeup_request();

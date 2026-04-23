@@ -20,6 +20,7 @@ enum zmk_usb_conn_state {
 
 enum usb_dc_status_code zmk_usb_get_status(void);
 enum zmk_usb_conn_state zmk_usb_get_conn_state(void);
+void zmk_usb_update_status(enum usb_dc_status_code status);
 
 static inline bool zmk_usb_is_powered(void) {
     return zmk_usb_get_conn_state() != ZMK_USB_CONN_NONE;

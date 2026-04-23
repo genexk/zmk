@@ -54,13 +54,7 @@ bool zmk_usb_is_hid_ready(void) {
     return zmk_usb_get_conn_state() == ZMK_USB_CONN_HID && is_configured;
 }
 
-void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
-    // Start-of-frame events are too frequent and noisy to notify, and they're
-    // not used within ZMK
-    if (status == USB_DC_SOF) {
-        return;
-    }
-
+void zmk_usb_update_status(enum usb_dc_status_code status) {
 #if IS_ENABLED(CONFIG_ZMK_USB_BOOT)
     if (status == USB_DC_RESET) {
         zmk_usb_hid_set_protocol(HID_PROTOCOL_REPORT);
@@ -73,6 +67,16 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
         is_configured = false;
     }
     k_work_submit(&usb_status_notifier_work);
+}
+
+void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
+    // Start-of-frame events are too frequent and noisy to notify, and they're
+    // not used within ZMK
+    if (status == USB_DC_SOF) {
+        return;
+    }
+
+    zmk_usb_update_status(status);
 };
 
 static int zmk_usb_init(void) {
