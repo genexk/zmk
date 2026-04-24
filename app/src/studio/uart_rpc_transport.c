@@ -11,6 +11,7 @@
 #include <zephyr/sys/ring_buffer.h>
 
 #include <zephyr/logging/log.h>
+#include <zmk/events/studio_rpc_state_changed.h>
 #include <zmk/studio/rpc.h>
 
 LOG_MODULE_DECLARE(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
@@ -59,6 +60,8 @@ static void uart_rx_main(void) {
             k_sleep(K_MSEC(1));
         } else {
             ring_buf_put_finish(ring_buf, 1);
+            raise_zmk_studio_rpc_state_changed(
+                (struct zmk_studio_rpc_state_changed){.state = ZMK_STUDIO_RPC_STATE_RX_ACTIVITY});
             zmk_rpc_rx_notify();
         }
     }
@@ -118,6 +121,11 @@ static void serial_cb(const struct device *dev, void *user_data) {
                 last_read = uart_fifo_read(uart_dev, &dummy, 1);
             }
         } while (last_read && last_read == len);
+
+        if (ring_buf_size_get(buf) > 0) {
+            raise_zmk_studio_rpc_state_changed(
+                (struct zmk_studio_rpc_state_changed){.state = ZMK_STUDIO_RPC_STATE_RX_ACTIVITY});
+        }
 
         zmk_rpc_rx_notify();
     }

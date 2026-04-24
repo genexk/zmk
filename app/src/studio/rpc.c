@@ -19,10 +19,12 @@ LOG_MODULE_REGISTER(zmk_studio, CONFIG_ZMK_STUDIO_LOG_LEVEL);
 #include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/endpoint_changed.h>
+#include <zmk/events/studio_rpc_state_changed.h>
 #include <zmk/studio/core.h>
 #include <zmk/studio/rpc.h>
 
 ZMK_EVENT_IMPL(zmk_studio_rpc_notification);
+ZMK_EVENT_IMPL(zmk_studio_rpc_state_changed);
 
 static struct zmk_rpc_subsystem *find_subsystem_for_choice(uint8_t choice) {
     STRUCT_SECTION_FOREACH(zmk_rpc_subsystem, sub) {
@@ -180,6 +182,8 @@ static int send_response(const zmk_studio_Response *resp) {
     k_mutex_lock(&rpc_transport_mutex, K_FOREVER);
 
     if (!selected_transport) {
+        raise_zmk_studio_rpc_state_changed((struct zmk_studio_rpc_state_changed){
+            .state = ZMK_STUDIO_RPC_STATE_RESPONSE_SEND_FAILED});
         goto exit;
     }
 
@@ -199,6 +203,8 @@ static int send_response(const zmk_studio_Response *resp) {
 #if !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
         LOG_ERR("Failed to encode the message %s", stream.errmsg);
 #endif // !IS_ENABLED(CONFIG_NANOPB_NO_ERRMSG)
+        raise_zmk_studio_rpc_state_changed((struct zmk_studio_rpc_state_changed){
+            .state = ZMK_STUDIO_RPC_STATE_RESPONSE_SEND_FAILED});
         return -EINVAL;
     }
 
@@ -206,6 +212,8 @@ static int send_response(const zmk_studio_Response *resp) {
     ring_buf_put(&rpc_tx_buf, &framing_byte, 1);
 
     selected_transport->tx_notify(&rpc_tx_buf, 1, true, user_data);
+    raise_zmk_studio_rpc_state_changed(
+        (struct zmk_studio_rpc_state_changed){.state = ZMK_STUDIO_RPC_STATE_RESPONSE_SENT});
 
 exit:
     k_mutex_unlock(&rpc_transport_mutex);
@@ -224,6 +232,8 @@ static void rpc_main(void) {
         rpc_framing_state = FRAMING_STATE_IDLE;
 
         if (status) {
+            raise_zmk_studio_rpc_state_changed((struct zmk_studio_rpc_state_changed){
+                .state = ZMK_STUDIO_RPC_STATE_REQUEST_DECODED});
             zmk_studio_Response resp = handle_request(&req);
 
             int err = send_response(&resp);
@@ -235,6 +245,8 @@ static void rpc_main(void) {
             }
         } else {
             LOG_DBG("Decode failed");
+            raise_zmk_studio_rpc_state_changed((struct zmk_studio_rpc_state_changed){
+                .state = ZMK_STUDIO_RPC_STATE_REQUEST_DECODE_FAILED});
         }
     }
 }
@@ -273,6 +285,9 @@ static void refresh_selected_transport(void) {
 
     if (!selected_transport) {
         LOG_WRN("Failed to select a transport!");
+    } else {
+        raise_zmk_studio_rpc_state_changed(
+            (struct zmk_studio_rpc_state_changed){.state = ZMK_STUDIO_RPC_STATE_TRANSPORT_SELECTED});
     }
 
 exit_refresh:
