@@ -39,6 +39,8 @@ bool zmk_ble_profile_is_open(uint8_t index);
 bool zmk_ble_active_profile_is_open(void);
 bool zmk_ble_active_profile_is_connected(void);
 char *zmk_ble_active_profile_name(void);
+int zmk_ble_advertising_status(void);
+int zmk_ble_last_advertising_error(void);
 
 int zmk_ble_unpair_all(void);
 

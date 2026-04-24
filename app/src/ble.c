@@ -53,6 +53,8 @@ enum advertising_type {
     ZMK_ADV_CONN,
 } advertising_status;
 
+static int last_advertising_error;
+
 #define CURR_ADV(adv) (adv << 4)
 
 #define ZMK_ADV_CONN_NAME                                                                          \
@@ -96,6 +98,8 @@ static void raise_profile_changed_event_callback(struct k_work *work) {
 K_WORK_DEFINE(raise_profile_changed_event_work, raise_profile_changed_event_callback);
 
 bool zmk_ble_active_profile_is_open(void) { return zmk_ble_profile_is_open(active_profile); }
+int zmk_ble_advertising_status(void) { return advertising_status; }
+int zmk_ble_last_advertising_error(void) { return last_advertising_error; }
 
 bool zmk_ble_profile_is_open(uint8_t index) {
     if (index >= ZMK_BLE_PROFILE_COUNT) {
@@ -147,6 +151,7 @@ bool zmk_ble_profile_is_connected(uint8_t index) {
     err = bt_le_adv_stop();                                                                        \
     advertising_status = ZMK_ADV_NONE;                                                             \
     if (err) {                                                                                     \
+        last_advertising_error = err;                                                              \
         LOG_ERR("Failed to stop advertising (err %d)", err);                                       \
         return err;                                                                                \
     }
@@ -162,17 +167,21 @@ bool zmk_ble_profile_is_connected(uint8_t index) {
     err = bt_le_adv_start(BT_LE_ADV_CONN_DIR_LOW_DUTY(addr), zmk_ble_ad, ARRAY_SIZE(zmk_ble_ad),   \
                           NULL, 0);                                                                \
     if (err) {                                                                                     \
+        last_advertising_error = err;                                                              \
         LOG_ERR("Advertising failed to start (err %d)", err);                                      \
         return err;                                                                                \
     }                                                                                              \
+    last_advertising_error = 0;                                                                    \
     advertising_status = ZMK_ADV_DIR;
 
 #define CHECKED_OPEN_ADV()                                                                         \
     err = bt_le_adv_start(ZMK_ADV_CONN_NAME, zmk_ble_ad, ARRAY_SIZE(zmk_ble_ad), NULL, 0);         \
     if (err) {                                                                                     \
+        last_advertising_error = err;                                                              \
         LOG_ERR("Advertising failed to start (err %d)", err);                                      \
         return err;                                                                                \
     }                                                                                              \
+    last_advertising_error = 0;                                                                    \
     advertising_status = ZMK_ADV_CONN;
 
 int update_advertising(void) {
