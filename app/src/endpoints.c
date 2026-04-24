@@ -293,6 +293,11 @@ static enum zmk_transport get_selected_transport(void) {
     }
 
     if (is_usb_ready()) {
+        if (preferred_transport == ZMK_TRANSPORT_BLE) {
+            LOG_DBG("Only USB is ready, but BLE is preferred.");
+            return ZMK_TRANSPORT_BLE;
+        }
+
         LOG_DBG("Only USB is ready.");
         return ZMK_TRANSPORT_USB;
     }
