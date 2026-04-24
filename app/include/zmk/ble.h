@@ -41,6 +41,8 @@ bool zmk_ble_active_profile_is_connected(void);
 char *zmk_ble_active_profile_name(void);
 int zmk_ble_advertising_status(void);
 int zmk_ble_last_advertising_error(void);
+bool zmk_ble_advertising_enabled(void);
+int zmk_ble_set_advertising_enabled(bool enabled);
 
 int zmk_ble_unpair_all(void);
 

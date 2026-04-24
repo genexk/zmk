@@ -297,8 +297,8 @@ static enum zmk_transport get_selected_transport(void) {
         return ZMK_TRANSPORT_USB;
     }
 
-    LOG_DBG("No endpoint transports are ready.");
-    return DEFAULT_TRANSPORT;
+    LOG_DBG("No endpoint transports are ready. Using preferred %d", preferred_transport);
+    return preferred_transport;
 }
 
 static struct zmk_endpoint_instance get_selected_instance(void) {

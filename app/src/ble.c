@@ -54,6 +54,7 @@ enum advertising_type {
 } advertising_status;
 
 static int last_advertising_error;
+static bool advertising_enabled = true;
 
 #define CURR_ADV(adv) (adv << 4)
 
@@ -64,6 +65,7 @@ static int last_advertising_error;
 
 static struct zmk_ble_profile profiles[ZMK_BLE_PROFILE_COUNT];
 static uint8_t active_profile;
+static int update_advertising(void);
 
 #define DEVICE_NAME CONFIG_BT_DEVICE_NAME
 #define DEVICE_NAME_LEN (sizeof(DEVICE_NAME) - 1)
@@ -100,6 +102,16 @@ K_WORK_DEFINE(raise_profile_changed_event_work, raise_profile_changed_event_call
 bool zmk_ble_active_profile_is_open(void) { return zmk_ble_profile_is_open(active_profile); }
 int zmk_ble_advertising_status(void) { return advertising_status; }
 int zmk_ble_last_advertising_error(void) { return last_advertising_error; }
+bool zmk_ble_advertising_enabled(void) { return advertising_enabled; }
+
+int zmk_ble_set_advertising_enabled(bool enabled) {
+    if (advertising_enabled == enabled) {
+        return 0;
+    }
+
+    advertising_enabled = enabled;
+    return update_advertising();
+}
 
 bool zmk_ble_profile_is_open(uint8_t index) {
     if (index >= ZMK_BLE_PROFILE_COUNT) {
@@ -190,7 +202,9 @@ int update_advertising(void) {
     struct bt_conn *conn;
     enum advertising_type desired_adv = ZMK_ADV_NONE;
 
-    if (zmk_ble_active_profile_is_open()) {
+    if (!advertising_enabled) {
+        desired_adv = ZMK_ADV_NONE;
+    } else if (zmk_ble_active_profile_is_open()) {
         desired_adv = ZMK_ADV_CONN;
     } else if (!zmk_ble_active_profile_is_connected()) {
         desired_adv = ZMK_ADV_CONN;
